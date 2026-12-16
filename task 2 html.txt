@@ -1,0 +1,72 @@
+
+<!DOCTYPE html>
+
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Sifarişlərim</title>
+
+</head>
+<body>
+
+  <h2>Sifarişlərim</h2>
+    <table border="1">
+      <tr>
+         <th>Məhsul</th>
+         <th>Say</th>
+         <th>Qiymət</th>
+      </tr>
+         <tr>
+            <td>Klaviatura</td>
+            <td>1</td>
+            <td>45 AZN</td>
+          </tr>
+         <tr>
+            <td>Mous</td>
+            <td>2</td>
+            <td>25 AZN</td>
+          </tr>
+     </table>
+
+</body>
+</html>
+
+
+<html>
+<head>
+
+    <meta charset="UTF-8">
+    <title>Alış-veriş siyahısı</title>
+
+</head>
+<body>
+
+        <h2>Alış-veriş siyahım</h2>
+     <ul>
+        <li class="item">RAM</li>
+        <li class="item">Mous</li>
+        <li class="item">SSD</li>
+        <li class="item">Videokart</li>
+        <li class="item">Kamera</li>
+     </ul>
+
+    <h2>Əlaqə</h2>
+        <form action="/contact" method="POST">
+
+        <label for="name">Ad:</label><br>
+        <input type="text" id="name" name="name"><br><br>
+
+        <label for="email">Email:</label><br>
+        <input type="email" id="email" name="email" required><br><br>
+
+        <label for="message">Mesaj:</label><br>
+        <textarea id="message" name="message"></textarea><br><br>
+
+        <button type="submit">Göndər</button>
+
+          </form>
+</body>
+</html>
+
+
+
