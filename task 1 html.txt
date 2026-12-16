@@ -1,0 +1,37 @@
+
+
+<!DOCTYPE html>
+<html lang="az">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Haqqımda</title>
+</head>
+
+<body>
+
+  <div class="profil">
+     <h1>Əli Əsədzadə</h1>
+     <p>Mənim 18 yaşım var. Kompüter elmləri ixtisasının tələbəsiyəm.</p>
+     <img src="sekil.jpg" alt="Əli Əsədzadənin profili">
+    </div>
+
+
+   <div class="bacariqlar">
+       <h2>Bacarıqlar</h2>
+       <p>Mən gələcəkdə <strong>yaxşı backend</strong> mütəxəssisi olmaq istəyirəm. Həmçinin , <em>Binance</em> üzərində uğurlu nəticələr əldə etməyi hədəfləyirəm. Bu məqsədlərə çatmaq üçün hər gün yeni nəsə öyrənməyə çalışıram.</p>
+    </div>
+
+
+   <div class="elaqe">
+       <h2>Əlaqə</h2>
+       <p>Email: aliasadzada@gmail.com</p>
+   </div>
+
+   	<h2>Sevimli 3 sayt</h2>
+    <a href="https://gemini.google.com" target="_blank">Gemini</a><br>
+    <a href="https://github.com" target="_blank">GitHub</a><br>
+    <a href="https://www.w3schools.com" target="_blank">W3Schools</a>
+</body>
+
+</html>
