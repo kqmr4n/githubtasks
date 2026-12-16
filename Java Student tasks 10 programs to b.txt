@@ -1,0 +1,314 @@
+Java Student tasks 10 programs to build
+TASK 1: 
+public class Main {
+    public static double toFahrenheit(double c) {
+        return c * 9.0 / 5.0 + 32;
+    }
+    public static void main(String[] args) {
+        for (int i = -20; i <= 40; i += 5) {
+            double f = toFahrenheit(i);
+            System.out.printf("%5d | %8.1f\n", i, f);
+        }
+    }
+}
+
+TASK 2:
+
+import java.util.Scanner;
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        System.out.print("Password: ");
+        String pass = sc.nextLine();
+        boolean hasLength = pass.length() >= 8;
+        boolean hasUpper = false;
+        boolean hasLower = false;
+        boolean hasDigit = false;
+        boolean hasSymbol = false;
+        for (int i = 0; i < pass.length(); i++) {
+            char c = pass.charAt(i);
+            if (Character.isUpperCase(c)) hasUpper = true;
+            else if (Character.isLowerCase(c)) hasLower = true;
+            else if (Character.isDigit(c)) hasDigit = true;
+            else if (!Character.isLetterOrDigit(c)) hasSymbol = true;
+        }
+        int score = 0;
+        if (hasLength) score++;
+        if (hasUpper) score++;
+        if (hasLower) score++;
+        if (hasDigit) score++;
+        if (hasSymbol) score++;
+        String strength;
+        if (score <= 2) strength = "Weak";
+        else if (score <= 4) strength = "Medium";
+        else strength = "Strong";
+        System.out.print("Score: " + score + "/5 -> " + strength);
+        if (score < 5) {
+            System.out.print(" Missing: ");
+            boolean first = true;
+            if (!hasLength) { System.out.print("length >= 8"); first = false; }
+            if (!hasUpper) { if (!first) System.out.print(","); System.out.print("uppercase letter"); first = false; }
+            if (!hasLower) { if (!first) System.out.print(","); System.out.print("lowercase letter"); first = false; }
+            if (!hasDigit) { if (!first) System.out.print(","); System.out.print("digit"); first = false; }
+            if (!hasSymbol) { if (!first) System.out.print(","); System.out.print("symbol"); }
+        }
+        System.out.println();
+    }
+}
+TASK 3:
+import java.util.Random;
+import java.util.Scanner;
+public class Main {
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+        Random random = new Random();
+        int target = random.nextInt(50) + 1;
+        int triesLeft = 6;
+        boolean won = false;
+        while (triesLeft > 0) {
+            System.out.print("Guess (1-50): ");
+            int guess = sc.nextInt();
+            if (guess < 1 || guess > 50) {
+                System.out.println("Zəhmət olmasa 1 ilə 50 arasında ədəd daxil edin.");
+                continue;
+            }
+            if (guess == target) {
+                won = true;
+                break;
+            } else if (guess < target) {
+                triesLeft--;
+                System.out.println("Higher. " + triesLeft + " tries left");
+            } else {
+                triesLeft--;
+                System.out.println("Lower. " + triesLeft + " tries left");
+            }
+        }
+        if (won) {
+            int usedTries = 7 - triesLeft;
+            System.out.println("Təbriklər! " + usedTries + " cəhdə tapdınız.");
+        } else {
+            System.out.println("Uduzdunuz! gizli eded bu idi " + target);
+        }
+    }
+}
+TASK 4: 
+public class Main {
+    public static void main(String[] args) {
+        String[] mehsullar = {"Corek", "Sud", "Yumurta", "Yag", "Peynir"};
+        double[] qiymetler = {1.50, 2.20, 0.30, 4.50, 3.80};
+        int[] miqdarlar = {2, 3, 10, 1, 2};
+        double subtotal = 0;
+        double cem = 0;
+        System.out.println("         SATIS CEKI");
+        System.out.printf("%-10s %-8s %-5s %-8s\n", "Item", "Price", "Qty", "Total");
+        for(int i = 0; i < 5; i++) {
+            double lineTotal = qiymetler[i] * miqdarlar[i];
+            subtotal = subtotal + lineTotal;
+            System.out.printf("%-10s %-8.2f %-5d %-8.2f\n", mehsullar[i], qiymetler[i], miqdarlar[i], lineTotal);
+        }
+        System.out.printf("Subtotal: %.2f AZN\n", subtotal);
+        if(subtotal > 100) {
+            double endirim = subtotal * 0.10;
+            cem = subtotal - endirim;
+            System.out.printf("Endirim (10%%): -%.2f AZN\n", endirim);
+        } else {
+            cem = subtotal;
+        }
+        System.out.printf("Final Total: %.2f AZN\n", cem);
+    }
+}
+TASK 5: 
+import java.util.Scanner;
+public class Main {
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        System.out.print("Text: ");
+        String cumle = scanner.nextLine();
+        int sesli = 0;
+        int samit = 0;
+        int reqem = 0;
+        int boshluq = 0;
+        for (int i = 0; i < cumle.length(); i++) {
+            char c = cumle.charAt(i);
+            if (c == ' ') {
+                boshluq++;
+            }
+            else if (c >= '0' && c <= '9') {
+                reqem++;
+            }
+            else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                char kicikHerf = Character.toLowerCase(c);
+                if (kicikHerf == 'a' || kicikHerf == 'e' || kicikHerf == 'i' || kicikHerf == 'o' || kicikHerf == 'u') {
+                    sesli++;
+                } else {
+                    samit++;
+                }
+            }
+        }
+        String[] sozler = cumle.trim().split("\\s+");
+        int sozSayi = cumle.trim().isEmpty() ? 0 : sozler.length;
+        String enUzunSoz = "";
+        if (sozSayi > 0) {
+            enUzunSoz = sozler[0];
+            for (int i = 1; i < sozler.length; i++) {
+                if (sozler[i].length() > enUzunSoz.length()) {
+                    enUzunSoz = sozler[i];
+                }
+            }
+        }
+        System.out.println("Words " + sozSayi);
+        System.out.println("Vowels: " + sesli);
+        System.out.println("Consonants: " + samit);
+        System.out.println("Digits: " + reqem);
+        System.out.println("Spaces: " + boshluq);
+        System.out.println("Longest word: " + enUzunSoz);
+        scanner.close();
+    }
+}
+TASK 6:
+import java.util.Arrays;
+
+public class PrimeFactorization {
+
+    public static boolean isPrime(int n) {
+        if (n < 2) return false;
+        for (int i = 2; i < n; i++) {
+            if (n % i == 0) return false;
+        }
+        return true;
+    }
+
+    public static int[] primeFactors(int n) {
+        if (n < 2) {
+            System.out.println("Eded 2-den kicik ola bilmez.");
+            return new int[0];
+        }
+        
+        int[] factors = new int[32];
+        int count = 0;
+        int d = 2;
+        
+        while (n > 1) {
+            while (n % d == 0) {
+                factors[count] = d;
+                count++;
+                n = n / d;
+            }
+            d++;
+        }
+        
+        return Arrays.copyOf(factors, count);
+    }
+
+    public static void main(String[] args) {
+        int number = 360;
+        int[] result = primeFactors(number);
+        
+        for (int i = 0; i < result.length; i++) {
+            System.out.print(result[i]);
+            if (i < result.length - 1) {
+                System.out.print(" x ");
+            }
+        }
+    }
+}
+TASK  7:
+public class GradeBook {
+
+    public static double studentAverage(int[][] scores, int studentIndex) {
+        int sum = 0;
+        for (int j = 0; j < scores[studentIndex].length; j++) {
+            sum += scores[studentIndex][j];
+        }
+        return (double) sum / scores[studentIndex].length;
+    }
+
+    public static double subjectAverage(int[][] scores, int subjectIndex) {
+        int sum = 0;
+        for (int i = 0; i < scores.length; i++) {
+            sum += scores[i][subjectIndex];
+        }
+        return (double) sum / scores.length;
+    }
+
+    public static void main(String[] args) {
+        int[][] scores = {
+            {85, 80, 88},
+            {70, 72, 73},
+            {90, 92, 88},
+            {60, 65, 70}
+        };
+
+        System.out.print("Student averages: ");
+        for (int i = 0; i < scores.length; i++) {
+            System.out.print(studentAverage(scores, i) + " ");
+        }
+        System.out.println();
+
+        System.out.print("Subject averages: ");
+        for (int j = 0; j < scores[0].length; j++) {
+            System.out.print(subjectAverage(scores, j) + " ");
+        }
+    }
+}
+TASK 8:
+import java.util.Random;
+import java.util.Scanner;
+
+public class RockPaperScissors {
+
+    public static int judge(char player, char computer) {
+        if (player == computer) {
+            return 0; // hec-hece
+        }
+        if ((player == 'r' && computer == 's') ||
+            (player == 'p' && computer == 'r') ||
+            (player == 's' && computer == 'p')) {
+            return 1; // oyuncu qazandi
+        }
+        return -1; // kompyuter qazandi
+    }
+
+    public static void main(String[] args) {
+        Scanner scanner = new Scanner(System.in);
+        Random random = new Random();
+        char[] options = {'r', 'p', 's'};
+        
+        int playerScore = 0;
+        int computerScore = 0;
+
+        while (playerScore < 3 && computerScore < 3) {
+            System.out.print("Your move (r/p/s): ");
+            String input = scanner.nextLine().toLowerCase();
+            
+            if (input.length() == 0) continue;
+            char playerMove = input.charAt(0);
+            
+            if (playerMove != 'r' && playerMove != 'p' && playerMove != 's') {
+                continue;
+            }
+
+            char computerMove = options[random.nextInt(3)];
+            
+            int result = judge(playerMove, computerMove);
+            System.out.println("Computer chose " + computerMove + ".");
+            
+            if (result == 1) {
+                playerScore++;
+                System.out.println("You win the round. Score " + playerScore + "-" + computerScore);
+            } else if (result == -1) {
+                computerScore++;
+                System.out.println("You lose the round. Score " + playerScore + "-" + computerScore);
+            } else {
+                System.out.println("Draw. Score " + playerScore + "-" + computerScore);
+            }
+        }
+        
+        if (playerScore == 3) {
+            System.out.println("Oyunu qazandiniz!");
+        } else {
+            System.out.println("Kompyuter qazandi!");
+        }
+        scanner.close();
+    }
+}
