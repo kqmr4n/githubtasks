@@ -1,0 +1,65 @@
+exercise 2.1 and 3.1:
+EXERCISE 2.1: 
+public class CombinedDemo {
+    public static void main(String[] args) {
+        System.out.println("--- 1. ProductDemo ---");
+        String name = "Laptop";
+        int quantity = 12;
+        double unitPrice = 1450.99;
+        boolean inStock = true;
+        System.out.printf("mehsul: %s\nmiqdar: %d\nVahid qiymeti: %.2f AZN\nanbardadir: %b\n\n",
+                name, quantity, unitPrice, inStock);
+        System.out.println("--- 2. ConversionDemo ---");
+        double value = 7.9;
+        int casted = (int) value;
+        int rounded = (int) Math.round(value);
+        System.out.println("Cast result: " + casted);      
+        System.out.println("Math.round result: " + rounded + "\n");
+        System.out.println("--- 3. ByteOverflowDemo ---");
+        byte b = (byte) 130;
+        System.out.println(b);
+    }
+}
+EXERCISE 3.1 :
+public class CombinedConvertersDemo {
+    public static void main(String[] args) {
+        System.out.println("--- 1. TimeConverter ---");
+        int totalSeconds = 4000;
+        int hours = totalSeconds / 3600;
+        int remainingSeconds = totalSeconds % 3600;
+        int minutes = remainingSeconds / 60;
+        int seconds = remainingSeconds % 60;
+        System.out.println(totalSeconds + " seconds = " + hours + " hour(s), " 
+                            + minutes + " minute(s), and " + seconds + " second(s).\n");
+        System.out.println("--- 2. TempConverter ---");
+        double celsius = 37.0;
+        double fahrenheit = (celsius * 9.0 / 5.0) + 32;
+        System.out.println(celsius + "°C is equal to " + fahrenheit + "°F\n");
+        System.out.println("--- 3. PrecedenceDemo ---");
+        int result = 10 - 2 * 3 + 8 / 4 % 3;
+        System.out.println(result);
+    }
+}
+JAVA STUDENT TASK
+class Main {
+    public static class Student {
+        private int id;
+        private String name;
+        private double score;
+        private String university;
+        public Student(int id, String name, double score, String university) {
+            this.id = id;
+            this.name = name;
+            this.score = score;
+            this.university = university;
+        }
+        public String toString() {
+            return "ID: " + id + ", Ad: " + name + ", Bal: " + score + ", Universitet: " + university;
+        }
+    }
+    public static void main(String[] args) {
+        Student student = new Student(1, "Ali", 95.5, "BDU");
+        System.out.println(student);
+    }
+}
+
