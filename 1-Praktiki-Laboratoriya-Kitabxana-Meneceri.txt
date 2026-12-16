@@ -1,0 +1,716 @@
+TAPŞIRIQ 0 — Layihənin hazırlanması
+
+pom.xml (dependencies):
+
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-thymeleaf</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>com.h2database</groupId>
+        <artifactId>h2</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-test</artifactId>
+        <scope>test</scope>
+    </dependency>
+</dependencies>
+
+src/main/resources/application.properties:
+
+spring.datasource.url=jdbc:h2:mem:library
+spring.h2.console.enabled=true
+spring.thymeleaf.cache=false
+
+Paketlər (az.khazar.library altında): entity, dto, mapper, repository, service, controller, exception
+
+
+TAPŞIRIQ 1 — Entity, DTO və mapper
+
+entity/Book.java
+
+package az.khazar.library.entity;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
+public class Book {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String title;
+    private String author;
+    private String isbn;
+    private int pages;
+    private boolean available;
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+
+    public String getAuthor() { return author; }
+    public void setAuthor(String author) { this.author = author; }
+
+    public String getIsbn() { return isbn; }
+    public void setIsbn(String isbn) { this.isbn = isbn; }
+
+    public int getPages() { return pages; }
+    public void setPages(int pages) { this.pages = pages; }
+
+    public boolean isAvailable() { return available; }
+    public void setAvailable(boolean available) { this.available = available; }
+}
+
+repository/BookRepository.java
+
+package az.khazar.library.repository;
+
+import az.khazar.library.entity.Book;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface BookRepository extends JpaRepository<Book, Long> {
+    boolean existsByIsbn(String isbn);
+}
+
+dto/CreateBookRequest.java
+
+package az.khazar.library.dto;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record CreateBookRequest(
+
+        @NotBlank(message = "Ad mütləqdir")
+        @Size(max = 200, message = "Ad çox uzundur")
+        String title,
+
+        @NotBlank(message = "Müəllif mütləqdir")
+        String author,
+
+        @NotBlank(message = "ISBN 13 rəqəmdən ibarət olmalıdır")
+        @Pattern(regexp = "\\d{13}", message = "ISBN 13 rəqəmdən ibarət olmalıdır")
+        String isbn,
+
+        @Min(value = 1, message = "Kitabda ən azı 1 səhifə olmalıdır")
+        int pages
+) { }
+
+dto/BookResponse.java
+
+package az.khazar.library.dto;
+
+public record BookResponse(
+        Long id,
+        String title,
+        String author,
+        int pages,
+        boolean available
+) { }
+
+mapper/BookMapper.java
+
+package az.khazar.library.mapper;
+
+import az.khazar.library.dto.BookResponse;
+import az.khazar.library.dto.CreateBookRequest;
+import az.khazar.library.entity.Book;
+import org.springframework.stereotype.Component;
+
+@Component
+public class BookMapper {
+
+    public Book toEntity(CreateBookRequest req) {
+        Book book = new Book();
+        book.setTitle(req.title());
+        book.setAuthor(req.author());
+        book.setIsbn(req.isbn());
+        book.setPages(req.pages());
+        book.setAvailable(true);
+        return book;
+    }
+
+    public BookResponse toResponse(Book book) {
+        return new BookResponse(
+                book.getId(),
+                book.getTitle(),
+                book.getAuthor(),
+                book.getPages(),
+                book.isAvailable()
+        );
+    }
+}
+
+service/BookService.java
+
+package az.khazar.library.service;
+
+import az.khazar.library.dto.BookResponse;
+import az.khazar.library.dto.CreateBookRequest;
+import az.khazar.library.entity.Book;
+import az.khazar.library.exception.BookNotFoundException;
+import az.khazar.library.exception.DuplicateIsbnException;
+import az.khazar.library.mapper.BookMapper;
+import az.khazar.library.repository.BookRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class BookService {
+
+    private final BookRepository repository;
+    private final BookMapper mapper;
+
+    public BookService(BookRepository repository, BookMapper mapper) {
+        this.repository = repository;
+        this.mapper = mapper;
+    }
+
+    public BookResponse create(CreateBookRequest request) {
+        if (repository.existsByIsbn(request.isbn())) {
+            throw new DuplicateIsbnException(request.isbn());
+        }
+        Book saved = repository.save(mapper.toEntity(request));
+        return mapper.toResponse(saved);
+    }
+
+    public List<BookResponse> findAll() {
+        return repository.findAll().stream().map(mapper::toResponse).toList();
+    }
+
+    public BookResponse findById(Long id) {
+        Book book = repository.findById(id)
+                .orElseThrow(() -> new BookNotFoundException(id));
+        return mapper.toResponse(book);
+    }
+}
+
+controller/BookRestController.java
+
+package az.khazar.library.controller;
+
+import az.khazar.library.dto.BookResponse;
+import az.khazar.library.dto.CreateBookRequest;
+import az.khazar.library.service.BookService;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/books")
+public class BookRestController {
+
+    private final BookService bookService;
+
+    public BookRestController(BookService bookService) {
+        this.bookService = bookService;
+    }
+
+    @PostMapping
+    public BookResponse create(@Valid @RequestBody CreateBookRequest request) {
+        return bookService.create(request);
+    }
+
+    @GetMapping
+    public List<BookResponse> findAll() {
+        return bookService.findAll();
+    }
+
+    @GetMapping("/{id}")
+    public BookResponse findById(@PathVariable Long id) {
+        return bookService.findById(id);
+    }
+}
+
+
+TAPŞIRIQ 2 və 3 — Validasiya və xətaların idarəsi
+
+exception/ErrorResponse.java
+
+package az.khazar.library.exception;
+
+import java.util.Map;
+
+public record ErrorResponse(int status, String message, Map<String, String> fieldErrors) { }
+
+exception/BookNotFoundException.java
+
+package az.khazar.library.exception;
+
+public class BookNotFoundException extends RuntimeException {
+    public BookNotFoundException(Long id) {
+        super("Kitab tapılmadı: " + id);
+    }
+}
+
+exception/DuplicateIsbnException.java
+
+package az.khazar.library.exception;
+
+public class DuplicateIsbnException extends RuntimeException {
+    public DuplicateIsbnException(String isbn) {
+        super("Bu ISBN artıq mövcuddur: " + isbn);
+    }
+}
+
+exception/GlobalExceptionHandler.java
+
+package az.khazar.library.exception;
+
+import az.khazar.library.controller.BookRestController;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+import java.util.HashMap;
+import java.util.Map;
+
+@RestControllerAdvice(assignableTypes = BookRestController.class)
+public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = new HashMap<>();
+        ex.getBindingResult().getFieldErrors()
+                .forEach(e -> errors.put(e.getField(), e.getDefaultMessage()));
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(400, "Məlumatı yoxlayın", errors));
+    }
+
+    @ExceptionHandler(BookNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(BookNotFoundException ex) {
+        return ResponseEntity.status(404)
+                .body(new ErrorResponse(404, ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(DuplicateIsbnException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicate(DuplicateIsbnException ex) {
+        return ResponseEntity.status(409)
+                .body(new ErrorResponse(409, ex.getMessage(), null));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleOther(Exception ex) {
+        log.error("Gözlənilməz xəta", ex);
+        return ResponseEntity.status(500)
+                .body(new ErrorResponse(500, "Nəsə səhv getdi", null));
+    }
+}
+
+Yoxlama əmrləri:
+
+curl -X POST localhost:8080/api/books -H "Content-Type: application/json" -d '{"title":"1984","author":"George Orwell","isbn":"9780451524935","pages":328}'
+curl localhost:8080/api/books
+curl -i -X POST localhost:8080/api/books -H "Content-Type: application/json" -d '{"title":"","author":"","isbn":"123","pages":0}'
+curl -i localhost:8080/api/books/999
+
+
+TAPŞIRIQ 4 — Spring Security (kod yoxdur)
+
+pom.xml-ə əlavə et, yoxla, sonra sil (və ya şərhə al):
+
+<dependency>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-security</artifactId>
+</dependency>
+
+Yoxlama: konsolda "Using generated security password" sətri, curl -i localhost:8080/api/books -> 401, brauzerdə giriş səhifəsi (user / konsoldakı parol).
+
+
+TAPŞIRIQ 5, 6, 8 — Thymeleaf səhifələri, CSS, fragment-lər
+
+controller/CommonData.java
+
+package az.khazar.library.controller;
+
+import org.springframework.web.bind.annotation.ControllerAdvice;
+import org.springframework.web.bind.annotation.ModelAttribute;
+
+@ControllerAdvice
+public class CommonData {
+
+    @ModelAttribute("siteName")
+    public String siteName() {
+        return "Khazar Library";
+    }
+}
+
+controller/BookPageController.java
+
+package az.khazar.library.controller;
+
+import az.khazar.library.dto.BookForm;
+import az.khazar.library.dto.CreateBookRequest;
+import az.khazar.library.exception.DuplicateIsbnException;
+import az.khazar.library.service.BookService;
+import jakarta.validation.Valid;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+@Controller
+@RequestMapping("/books")
+public class BookPageController {
+
+    private final BookService bookService;
+
+    public BookPageController(BookService bookService) {
+        this.bookService = bookService;
+    }
+
+    @GetMapping
+    public String list(Model model) {
+        model.addAttribute("pageTitle", "Kitablar");
+        model.addAttribute("books", bookService.findAll());
+        return "books";
+    }
+
+    @GetMapping("/new")
+    public String showForm(Model model) {
+        model.addAttribute("pageTitle", "Kitab əlavə et");
+        model.addAttribute("book", new BookForm());
+        return "book-form";
+    }
+
+    @GetMapping("/{id}")
+    public String details(@PathVariable Long id, Model model) {
+        model.addAttribute("pageTitle", "Kitabın məlumatı");
+        model.addAttribute("book", bookService.findById(id));
+        return "book-details";
+    }
+
+    @PostMapping
+    public String save(@Valid @ModelAttribute("book") BookForm form,
+                       BindingResult result,
+                       RedirectAttributes ra,
+                       Model model) {
+
+        if (result.hasErrors()) {
+            model.addAttribute("pageTitle", "Kitab əlavə et");
+            return "book-form";
+        }
+
+        try {
+            bookService.create(new CreateBookRequest(
+                    form.getTitle(), form.getAuthor(), form.getIsbn(), form.getPages()));
+        } catch (DuplicateIsbnException ex) {
+            result.rejectValue("isbn", "duplicate", ex.getMessage());
+            model.addAttribute("pageTitle", "Kitab əlavə et");
+            return "book-form";
+        }
+
+        ra.addFlashAttribute("message", "Kitab saxlanıldı.");
+        return "redirect:/books";
+    }
+}
+
+src/main/resources/static/css/style.css
+
+body {
+    font-family: Arial, sans-serif;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+h1 { color: #1f6f50; }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 8px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+tr.grey { background: #f2f2f2; }
+
+.badge {
+    background: #ffe8a3;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+}
+
+.error { color: #b00020; }
+
+.alert {
+    background: #e8f5e9;
+    padding: 10px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+}
+
+(Loqo üçün src/main/resources/static/images/logo.png faylını özün əlavə et.)
+
+src/main/resources/templates/fragments/layout.html
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+    <header th:fragment="header">
+        <nav>
+            <a th:href="@{/books}">Kitablar</a> |
+            <a th:href="@{/books/new}">Kitab əlavə et</a>
+        </nav>
+        <hr>
+    </header>
+
+    <footer th:fragment="footer">
+        <hr>
+        <small>© 2026 Khazar Library</small>
+    </footer>
+
+</body>
+</html>
+
+src/main/resources/templates/books.html
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${pageTitle}">Kitablar</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+
+    <img th:src="@{/images/logo.png}" alt="Loqo" height="48">
+    <p th:text="${siteName}">Khazar Library</p>
+    <h1 th:text="${pageTitle}">Kitablar</h1>
+
+    <div class="alert" th:if="${message}" th:text="${message}"></div>
+
+    <p th:if="${books.isEmpty()}">Hələ kitab yoxdur</p>
+
+    <table th:unless="${books.isEmpty()}">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Ad</th>
+                <th>Müəllif</th>
+                <th>Səhifə</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="book, stat : ${books}" th:classappend="${stat.odd} ? 'grey'">
+                <td th:text="${stat.count}">1</td>
+                <td>
+                    <a th:href="@{/books/{id}(id=${book.id})}" th:text="${book.title}">Ad</a>
+                    <span class="badge" th:if="${book.pages > 500}">Uzun oxu</span>
+                </td>
+                <td th:text="${book.author}">Müəllif</td>
+                <td th:text="${book.pages}">0</td>
+                <td>
+                    <span th:if="${book.available}">Mövcuddur</span>
+                    <span th:unless="${book.available}">Verilib</span>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
+
+src/main/resources/templates/book-details.html
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${book.title}">Kitab</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+
+    <p th:text="${siteName}">Khazar Library</p>
+    <h1 th:text="${book.title}">Ad</h1>
+
+    <ul>
+        <li>ID: <span th:text="${book.id}">1</span></li>
+        <li>Müəllif: <span th:text="${book.author}">Müəllif</span></li>
+        <li>Səhifə: <span th:text="${book.pages}">0</span></li>
+        <li>Status:
+            <span th:if="${book.available}">Mövcuddur</span>
+            <span th:unless="${book.available}">Verilib</span>
+        </li>
+    </ul>
+
+    <a th:href="@{/books}">Siyahıya qayıt</a>
+
+    <div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
+
+
+TAPŞIRIQ 7 — Validasiyalı forma
+
+dto/BookForm.java
+
+package az.khazar.library.dto;
+
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public class BookForm {
+
+    @NotBlank(message = "Ad mütləqdir")
+    @Size(max = 200, message = "Ad çox uzundur")
+    private String title;
+
+    @NotBlank(message = "Müəllif mütləqdir")
+    private String author;
+
+    @NotBlank(message = "ISBN 13 rəqəmdən ibarət olmalıdır")
+    @Pattern(regexp = "\\d{13}", message = "ISBN 13 rəqəmdən ibarət olmalıdır")
+    private String isbn;
+
+    @Min(value = 1, message = "Kitabda ən azı 1 səhifə olmalıdır")
+    private int pages;
+
+    public String getTitle() { return title; }
+    public void setTitle(String title) { this.title = title; }
+
+    public String getAuthor() { return author; }
+    public void setAuthor(String author) { this.author = author; }
+
+    public String getIsbn() { return isbn; }
+    public void setIsbn(String isbn) { this.isbn = isbn; }
+
+    public int getPages() { return pages; }
+    public void setPages(int pages) { this.pages = pages; }
+}
+
+src/main/resources/templates/book-form.html
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title th:text="${pageTitle}">Kitab əlavə et</title>
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+<body>
+    <div th:replace="~{fragments/layout :: header}"></div>
+
+    <p th:text="${siteName}">Khazar Library</p>
+    <h1 th:text="${pageTitle}">Kitab əlavə et</h1>
+
+    <form th:action="@{/books}" th:object="${book}" method="post">
+
+        <p>
+            <label>Ad<br>
+                <input type="text" th:field="*{title}">
+            </label>
+            <span class="error" th:if="${#fields.hasErrors('title')}" th:errors="*{title}">Xəta</span>
+        </p>
+
+        <p>
+            <label>Müəllif<br>
+                <input type="text" th:field="*{author}">
+            </label>
+            <span class="error" th:if="${#fields.hasErrors('author')}" th:errors="*{author}">Xəta</span>
+        </p>
+
+        <p>
+            <label>ISBN<br>
+                <input type="text" th:field="*{isbn}">
+            </label>
+            <span class="error" th:if="${#fields.hasErrors('isbn')}" th:errors="*{isbn}">Xəta</span>
+        </p>
+
+        <p>
+            <label>Səhifə<br>
+                <input type="number" th:field="*{pages}">
+            </label>
+            <span class="error" th:if="${#fields.hasErrors('pages')}" th:errors="*{pages}">Xəta</span>
+        </p>
+
+        <button type="submit">Saxla</button>
+        <a th:href="@{/books}">Ləğv et</a>
+    </form>
+
+    <div th:replace="~{fragments/layout :: footer}"></div>
+</body>
+</html>
+
+
+ANSWERS.md
+
+## 2.3
+
+@Valid silinəndə səhv sorğu 400 yox, 200 OK qaytarır və boş adlı, 0 səhifəli kitab bazaya yazılır. Annotasiyalar (@NotBlank, @Size, @Pattern, @Min) təkbaşına işləmir. Spring onları yalnız controller parametrində @Valid və ya @Validated görəndə yoxlayır. Onsuz qaydalar sakitcə nəzərə alınmır.
+
+## 4.2
+
+Payload: {"sub":"anna","role":"USER"}
+sub = anna
+role = USER
+
+## 4.3
+
+1. Autentifikasiya "sən kimsən?" sualının cavabıdır (ad və parolla giriş). Avtorizasiya "nə etməyə icazən var?" sualının cavabıdır (rollar). Nümunə: ofisə vəsiqə ilə girmək autentifikasiyadır, kartın yalnız bəzi qapıları açması avtorizasiyadır.
+
+2. 401 server səni tanımayanda verilir: token yoxdur, saxtadır və ya vaxtı bitib. 403 səni tanıyanda, amma əməliyyata icazən olmayanda verilir, məsələn USER rolu ADMIN əməliyyatı edəndə.
+
+3. Filter zənciri sorğunun controller-ə çatmazdan əvvəl keçdiyi yoxlama məntəqələridir. Hər filter kiçik bir iş görür. Biri "yox" desə, sorğu dayanır. Təhlükəsizlik yoxlaması controller-dən əvvəl olmalıdır ki, icazəsiz sorğu məlumata çata bilməsin.
+
+4. Baza oğurlansa açıq parollar fəlakət olardı. Hash geri çevrilə bilməyən "barmaq izidir": parolun uyğun olub-olmadığını yoxlaya bilərik, amma parolu bərpa edə bilmərik. BCrypt təsadüfi salt da əlavə edir, ona görə eyni parol hər dəfə fərqli hash verir.
+
+5. Header (imza üsulu), payload (claim-lər: sub, role, exp), signature (gizli açarla vurulan möhür). İmza tokenin dəyişdirilməsindən qoruyur. Payload-u kimsə dəyişsə imza uyğun gəlmir və server tokeni rədd edir. Oxunmaqdan qorumur.
+
+6. Token oğurlansa, yalnız vaxtı bitənə qədər istifadə oluna bilər, ona görə ömür qısa olur. İstifadəçi tez-tez yenidən daxil olmasın deyə refresh token istifadə olunur: əsas tokenin vaxtı bitəndə onunla yeni token alınır.
+
+7. Payload şifrələnməyib, yalnız Base64 ilə kodlaşdırılıb. jwt.io kimi saytda hər kəs oxuya bilər. Parol orada olsa, tokeni görən hər kəs onu oxuyar.
