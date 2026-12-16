@@ -1,0 +1,350 @@
+SPRING BOOT DEMO — GENİŞLƏNDİRMƏ TAPŞIRIQLARI
+
+Tapşırıq 1: /api/hello/second endpoint-inə fərqli funksionallıq və fərqli @Operation təsviri
+
+controller/HelloController.java
+
+package com.example.demo.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/hello")
+@Tag(name = "Hello", description = "Sample endpoints")
+public class HelloController {
+
+    @GetMapping
+    @Operation(summary = "Say hello", description = "Returns a greeting for the given name")
+    public Map<String, String> hello(@RequestParam(defaultValue = "World") String name) {
+        return Map.of("message", "Hello, " + name + "!");
+    }
+
+    @GetMapping("/second")
+    @Operation(summary = "Say goodbye with time", description = "Returns a farewell for the given name together with the current server time")
+    public Map<String, String> hello2(@RequestParam(defaultValue = "World") String name) {
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss"));
+        return Map.of("message", "Goodbye, " + name + "!", "time", time);
+    }
+}
+
+Yoxlama:
+curl "http://localhost:8080/api/hello/second?name=Leyla"
+
+
+Tapşırıq 2: Student entity və JpaRepository (H2)
+
+model/Student.java
+
+package com.example.demo.model;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity
+public class Student {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String name;
+    private String email;
+    private int age;
+
+    public Student() { }
+
+    public Student(String name, String email, int age) {
+        this.name = name;
+        this.email = email;
+        this.age = age;
+    }
+
+    public Long getId() { return id; }
+    public void setId(Long id) { this.id = id; }
+
+    public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public int getAge() { return age; }
+    public void setAge(int age) { this.age = age; }
+}
+
+repository/StudentRepository.java
+
+package com.example.demo.repository;
+
+import com.example.demo.model.Student;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface StudentRepository extends JpaRepository<Student, Long> { }
+
+
+Tapşırıq 3: Tələbələr üçün CRUD REST API (GET, POST, PUT, DELETE) və Swagger UI ilə sınaq
+
+controller/StudentController.java
+
+package com.example.demo.controller;
+
+import com.example.demo.model.Student;
+import com.example.demo.repository.StudentRepository;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/students")
+@Tag(name = "Students", description = "CRUD endpoints for students")
+public class StudentController {
+
+    private final StudentRepository repository;
+
+    public StudentController(StudentRepository repository) {
+        this.repository = repository;
+    }
+
+    @GetMapping
+    @Operation(summary = "List students", description = "Returns all students")
+    public List<Student> findAll() {
+        return repository.findAll();
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Get student", description = "Returns one student by id")
+    public Student findById(@PathVariable Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found: " + id));
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Create student", description = "Creates a new student")
+    public Student create(@RequestBody Student student) {
+        student.setId(null);
+        return repository.save(student);
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Update student", description = "Updates an existing student")
+    public Student update(@PathVariable Long id, @RequestBody Student student) {
+        Student existing = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found: " + id));
+        existing.setName(student.getName());
+        existing.setEmail(student.getEmail());
+        existing.setAge(student.getAge());
+        return repository.save(existing);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Delete student", description = "Deletes a student by id")
+    public void delete(@PathVariable Long id) {
+        if (!repository.existsById(id)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student not found: " + id);
+        }
+        repository.deleteById(id);
+    }
+}
+
+Sınaq: http://localhost:8080/swagger-ui.html -> Students qrupu -> Try it out -> Execute
+
+curl -X POST localhost:8080/api/students -H "Content-Type: application/json" -d '{"name":"Leyla","email":"leyla@mail.com","age":20}'
+curl localhost:8080/api/students
+curl -X PUT localhost:8080/api/students/1 -H "Content-Type: application/json" -d '{"name":"Leyla A.","email":"leyla@mail.com","age":21}'
+curl -X DELETE localhost:8080/api/students/1
+
+
+Tapşırıq 4: Tələbələrin siyahısını Thymeleaf şablonunda cədvəl şəklində göstərmək
+
+controller/StudentWebController.java
+
+package com.example.demo.controller;
+
+import com.example.demo.repository.StudentRepository;
+import io.swagger.v3.oas.annotations.Hidden;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+
+@Hidden
+@Controller
+public class StudentWebController {
+
+    private final StudentRepository repository;
+
+    public StudentWebController(StudentRepository repository) {
+        this.repository = repository;
+    }
+
+    @GetMapping("/students")
+    public String students(Model model) {
+        model.addAttribute("students", repository.findAll());
+        return "students";
+    }
+}
+
+src/main/resources/templates/students.html
+
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Tələbələr</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 16px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; border-bottom: 1px solid #ddd; text-align: left; }
+        tr.grey { background: #f2f2f2; }
+    </style>
+</head>
+<body>
+    <h1>Tələbələr</h1>
+
+    <p th:if="${students.isEmpty()}">Hələ tələbə yoxdur.</p>
+
+    <table th:unless="${students.isEmpty()}">
+        <thead>
+            <tr>
+                <th>#</th>
+                <th>Ad</th>
+                <th>E-poçt</th>
+                <th>Yaş</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="s, stat : ${students}" th:classappend="${stat.odd} ? 'grey'">
+                <td th:text="${stat.count}">1</td>
+                <td th:text="${s.name}">Ad</td>
+                <td th:text="${s.email}">mail</td>
+                <td th:text="${s.age}">20</td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>
+
+Yoxlama: http://localhost:8080/students
+
+
+Tapşırıq 5: @WebMvcTest ilə HelloController üçün vahid test
+
+src/test/java/com/example/demo/controller/HelloControllerTest.java
+
+package com.example.demo.controller;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(HelloController.class)
+class HelloControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void helloReturnsDefaultGreeting() throws Exception {
+        mockMvc.perform(get("/api/hello"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Hello, World!"));
+    }
+
+    @Test
+    void helloReturnsGreetingWithName() throws Exception {
+        mockMvc.perform(get("/api/hello").param("name", "Leyla"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Hello, Leyla!"));
+    }
+
+    @Test
+    void secondReturnsFarewellAndTime() throws Exception {
+        mockMvc.perform(get("/api/hello/second").param("name", "Leyla"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Goodbye, Leyla!"))
+                .andExpect(jsonPath("$.time").exists());
+    }
+}
+
+build.gradle-a əlavə et:
+
+testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+
+İcra: ./gradlew test
+
+
+Tapşırıq 6: compose.yaml-a PostgreSQL servisi əlavə edib dev profilində ona qoşulmaq
+
+compose.yaml
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: demo
+      POSTGRES_USER: demo
+      POSTGRES_PASSWORD: demo
+    ports:
+      - "5432:5432"
+
+build.gradle (dependencies):
+
+runtimeOnly 'org.postgresql:postgresql'
+developmentOnly 'org.springframework.boot:spring-boot-docker-compose'
+
+(spring-boot-docker-compose sətri artıq şərhdədirsə, şərhi götür. Başqa heç nəyi dəyişmə.)
+
+src/main/resources/application-dev.yaml
+
+spring:
+  application:
+    name: demo
+  datasource:
+    url: jdbc:postgresql://localhost:5432/demo
+    username: demo
+    password: demo
+  jpa:
+    hibernate:
+      ddl-auto: update
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+  api-docs:
+    path: /v3/api-docs
+
+İşə salmaq:
+
+docker compose up -d
+./gradlew bootRun --args='--spring.profiles.active=dev'
+
+Yoxlama: dev profilində yaradılan tələbələr tətbiq yenidən başladıqdan sonra da qalır, çünki məlumat PostgreSQL-dədir (H2-dən fərqli olaraq).
