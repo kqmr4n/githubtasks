@@ -1,0 +1,104 @@
+MODUL 1 — TƏCRÜBƏ
+
+Tapşırıq 1: RegisterRequest DTO-su (@Email, @Size) və səhv məlumatla yoxlama
+
+dto/RegisterRequest.java
+
+package az.khazar.library.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+public record RegisterRequest(
+
+        @NotBlank(message = "Ad mütləqdir")
+        @Size(min = 2, max = 50, message = "Ad 2 ilə 50 simvol arasında olmalıdır")
+        String name,
+
+        @NotBlank(message = "E-poçt mütləqdir")
+        @Email(message = "E-poçt düzgün formatda deyil")
+        String email,
+
+        @NotBlank(message = "Parol mütləqdir")
+        @Size(min = 8, max = 50, message = "Parol 8 ilə 50 simvol arasında olmalıdır")
+        String password
+) { }
+
+controller/AuthController.java
+
+package az.khazar.library.controller;
+
+import az.khazar.library.dto.RegisterRequest;
+import jakarta.validation.Valid;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.Map;
+
+@RestController
+@RequestMapping("/api/auth")
+public class AuthController {
+
+    @PostMapping("/register")
+    public Map<String, String> register(@Valid @RequestBody RegisterRequest request) {
+        return Map.of("message", "Qeydiyyat uğurludur: " + request.email());
+    }
+}
+
+Səhv məlumatla yoxlama (400 qaytarmalıdır):
+
+curl -i -X POST localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"name":"A","email":"salam","password":"123"}'
+
+Düzgün məlumatla yoxlama (200 qaytarmalıdır):
+
+curl -i -X POST localhost:8080/api/auth/register -H "Content-Type: application/json" -d '{"name":"Kamran","email":"kamran@mail.com","password":"parol12345"}'
+
+
+Tapşırıq 2: DuplicateBookException və qlobal handler-də 409 Conflict
+
+exception/DuplicateBookException.java
+
+package az.khazar.library.exception;
+
+public class DuplicateBookException extends RuntimeException {
+    public DuplicateBookException(String isbn) {
+        super("Bu kitab artıq mövcuddur: " + isbn);
+    }
+}
+
+GlobalExceptionHandler-ə əlavə et:
+
+    @ExceptionHandler(DuplicateBookException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicateBook(DuplicateBookException ex) {
+        return ResponseEntity.status(409)
+                .body(new ErrorResponse(409, ex.getMessage(), null));
+    }
+
+BookService.create-də:
+
+        if (repository.existsByIsbn(request.isbn())) {
+            throw new DuplicateBookException(request.isbn());
+        }
+
+Yoxlama: eyni kitabı iki dəfə göndər, ikincisi 409 qaytarır.
+
+
+Tapşırıq 3: JWT-ni jwt.io-da açmaq
+
+Token:
+eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhbm5hIiwicm9sZSI6IlVTRVIifQ.c2lnbmF0dXJl
+
+Payload:
+{"sub":"anna","role":"USER"}
+
+sub = anna
+role = USER
+Bu tokendə exp sahəsi yoxdur, yəni bitmə vaxtı təyin olunmayıb.
+
+
+MODUL 2 — TƏCRÜBƏ
+
+Tapşırıq 1 (books.html, th:each, stat.count), 2 (th:if ilə "Uzun oxu"), 3 (style.css və zolaqlı sətirlər), 4 (book-form.html) və 5 (fragments/layout.html) birinci fayldakı (1-Praktiki-Laboratoriya-Kitabxana-Meneceri.txt) books.html, style.css, book-form.html və fragments/layout.html faylları ilə eynidir. Həmin fayllar bu beş tapşırığı tam əhatə edir.
